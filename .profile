@@ -77,7 +77,7 @@ ante() {
 ante-dev() {
   SANDBOX="$HOME/Projects/$1" 
   shift
-  ante --model '~deepseek/deepseek-flash-latest' --effort max "$@"
+  ante --model 'deepseek/deepseek-v4.1-flash-1017' --effort max "$@"
 }
 
 if [[ $- == *i* ]]; then

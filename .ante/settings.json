@@ -1,5 +1,5 @@
 {
-  "model": "openrouter/free",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
   "provider": "openrouter",
   "system_prompt": null,
   "append_system_prompt": null,
@@ -9,7 +9,7 @@
   "include_skills": null,
   "exclude_skills": null,
   "session_save": null,
-  "permission_mode": null,
+  "permission_mode": "auto",
   "permissions": {
     "allow": [
       "WebFetch",
@@ -19,7 +19,8 @@
   "short_prompt": null,
   "max_concurrent_subagents": null,
   "model_effort": {
-    "deepseek/deepseek-v4.1-flash": "max"
+    "deepseek/deepseek-v4.1-flash": "max",
+    "deepseek/deepseek-v4.1-flash-1017": "max"
   },
   "theme": "Dark mode",
   "has_completed_onboarding": true,
@@ -31,6 +32,6 @@
   "channel": null,
   "status_line": null,
   "provider_model": {
-    "openrouter": "deepseek/deepseek-v4.1-flash"
+    "openrouter": "deepseek/deepseek-v4.1-flash-1017"
   }
 }

@@ -71,13 +71,132 @@ ante() {
   if ! command -v ante &> /dev/null; then
     curl -fsSL https://ante.run/install.sh && mkdir -p "$SANDBOX"
   fi
-  (cd "$SANDBOX" && "$HOME/.ante/bin/ante" "$@")
+  ("$HOME/.ante/bin/ante" --model 'deepseek/deepseek-v4.1-flash-1017' --effort max "$@")
 }
 
-ante-dev() {
-  SANDBOX="$HOME/Projects/$1" 
-  shift
-  ante --model 'deepseek/deepseek-v4.1-flash-1017' --effort max "$@"
+# Run a command in the macOS Aqua session. SSH shells live in the Background
+# launchd session, so start a Terminal-hosted screen session if needed.
+# Output streams back until the command exits; use -d to detach instead.
+run() {
+  local detach=0
+  if [[ $1 == -d || $1 == --detach ]]; then
+    detach=1
+    shift
+  fi
+  if [[ $1 == -- ]]; then
+    shift
+  fi
+  if (( $# == 0 )); then
+    echo "usage: run [-d|--detach] <command> [args...]" >&2
+    return 2
+  fi
+
+  # Non-macOS has no Aqua session: run the command directly, with no screen,
+  # Terminal, or launchd logic.
+  if [[ "$(uname -s)" != Darwin ]]; then
+    "$@"
+    return
+  fi
+
+  # Already in an Aqua context (local GUI terminal or the screen session).
+  if [[ "$(launchctl managername 2>/dev/null)" == Aqua ]]; then
+    "$@"
+    return
+  fi
+
+  local session="${RUN_SESSION:-command-runner}"
+  local workdir="$PWD"
+
+  if ! screen -ls 2>/dev/null | grep -q "[.]${session}[[:space:]]"; then
+    # Launch a hidden applet. LaunchServices starts it in Aqua, and its shell
+    # starts screen detached, so no Terminal window is needed.
+    if [[ "$session" == *[!A-Za-z0-9_.-]* ]]; then
+      echo "run: invalid session name '$session'" >&2
+      return 1
+    fi
+    local appdir="$HOME/Library/Application Support/command-runner"
+    local app="$appdir/${session}.app"
+    local script i
+    script="do shell script \"/usr/bin/screen -ls 2>/dev/null | /usr/bin/grep -q '[.]${session}[[:space:]]' || /usr/bin/screen -dmS ${session} /bin/zsh -l; exit 0\""
+    /bin/mkdir -p "$appdir" || return 1
+    /bin/rm -rf "$app"
+    /usr/bin/osacompile -o "$app" -e "$script" >/dev/null 2>&1 || {
+      echo "run: failed to create screen launcher" >&2
+      return 1
+    }
+    /usr/bin/open -gj "$app" || {
+      echo "run: failed to launch screen runner" >&2
+      return 1
+    }
+
+    for i in {1..100}; do
+      screen -ls 2>/dev/null | grep -q "[.]${session}[[:space:]]" && break
+      sleep 0.1
+    done
+    if ! screen -ls 2>/dev/null | grep -q "[.]${session}[[:space:]]"; then
+      echo "run: timed out starting screen session '$session'" >&2
+      return 1
+    fi
+    sleep 0.3
+  fi
+
+  local cmd
+  printf -v cmd '%q ' "$@"
+
+  if (( detach )); then
+    local dcmd
+    printf -v dcmd '( cd -- %q && %s )' "$workdir" "$cmd"
+    screen -S "$session" -p 0 -X stuff "${dcmd}"$'\r'
+    return
+  fi
+
+  # Stream output back through a FIFO. The Aqua-side shell pipes the command
+  # through tee, so it goes both to the screen window and to the FIFO. The
+  # command runs in its own process group so signals can be forwarded to it.
+  local dir fifo rcfile job pidfile source rc catpid mon=0
+  dir=$(/usr/bin/mktemp -d /tmp/ante-run.XXXXXX) || return 1
+  fifo="$dir/out"
+  rcfile="$dir/rc"
+  job="$dir/job"
+  pidfile="$dir/pid"
+  if ! /usr/bin/mkfifo "$fifo"; then
+    rm -rf "$dir"
+    return 1
+  fi
+  printf 'if [[ -n "$ZSH_VERSION" ]]; then setopt monitor 2>/dev/null; else set -m 2>/dev/null; fi\n{ { cd -- %q && %s; printf "%%s" $? > %q; } 2>&1 | /usr/bin/tee %q; } &\njob=$!\npgid=$(ps -o pgid= -p "$job" | tr -d " ")\nselfpgid=$(ps -o pgid= -p $$ | tr -d " ")\n[[ "$pgid" == "$selfpgid" ]] && pgid=\nprintf "%%s\\n" "$pgid" > %q\nwait "$job"\n' \
+    "$workdir" "$cmd" "$rcfile" "$fifo" "$pidfile" > "$job"
+  printf -v source '. %q' "$job"
+
+  # Suppress job-control notices for the FIFO reader.
+  if [[ -n "$ZSH_VERSION" ]]; then
+    setopt localoptions no_monitor
+  elif [[ $- == *m* ]]; then
+    mon=1
+    set +m
+  fi
+
+  (
+    catpid=
+    trap 'p=$(/bin/cat "$pidfile" 2>/dev/null); [[ -n $p ]] && kill -s INT -- "-$p" 2>/dev/null; [[ -n $catpid ]] && kill "$catpid" 2>/dev/null; exit 130' INT
+    trap 'p=$(/bin/cat "$pidfile" 2>/dev/null); [[ -n $p ]] && kill -s TERM -- "-$p" 2>/dev/null; [[ -n $catpid ]] && kill "$catpid" 2>/dev/null; exit 143' TERM
+    trap 'p=$(/bin/cat "$pidfile" 2>/dev/null); [[ -n $p ]] && kill -s HUP -- "-$p" 2>/dev/null; [[ -n $catpid ]] && kill "$catpid" 2>/dev/null; exit 129' HUP
+
+    /bin/cat "$fifo" &
+    catpid=$!
+
+    if ! screen -S "$session" -p 0 -X stuff "${source}"$'\r'; then
+      kill "$catpid" 2>/dev/null
+      exit 1
+    fi
+
+    wait "$catpid"
+    rc=$(/bin/cat "$rcfile" 2>/dev/null)
+    exit "${rc:-1}"
+  )
+  rc=$?
+  rm -rf "$dir"
+  (( mon )) && set -m
+  return "$rc"
 }
 
 if [[ $- == *i* ]]; then
@@ -116,3 +235,16 @@ gsync() {
 }
 
 alias z='zeditor'
+
+# On SSH login, reattach to the most recently active detached tmux session;
+# if none exists, start a new one.
+if [[ -n "$SSH_CONNECTION" && -z "$TMUX" && $- == *i* ]] && command -v tmux &> /dev/null \
+   && [[ "$(uname -s)" != Darwin || "$(launchctl managername 2>/dev/null)" != Aqua ]]; then
+  detached_id=$(tmux list-sessions -F '#{session_attached} #{session_activity} #{session_id}' 2>/dev/null \
+    | awk '$1 == 0 { print $2, $3 }' | sort -rn | head -n1 | cut -d' ' -f2-)
+  if [[ -n "$detached_id" ]]; then
+    exec tmux -u attach-session -t "$detached_id"
+  else
+    exec tmux -u new-session
+  fi
+fi

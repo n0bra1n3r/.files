@@ -74,6 +74,13 @@ ante() {
   ("$HOME/.ante/bin/ante" --model 'deepseek/deepseek-v4.1-flash-1017' --effort max "$@")
 }
 
+strata() {
+  if ! command -v ante &> /dev/null; then
+    curl -fsSL https://ante.run/install.sh && mkdir -p "$SANDBOX"
+  fi
+  ("$HOME/.ante/bin/ante" --profile offline-server "$@")
+}
+
 # Run a command in the macOS Aqua session. SSH shells live in the Background
 # launchd session, so start a Terminal-hosted screen session if needed.
 # Output streams back until the command exits; use -d to detach instead.
@@ -119,11 +126,15 @@ run() {
     local script i
     script="do shell script \"/usr/bin/screen -ls 2>/dev/null | /usr/bin/grep -q '[.]${session}[[:space:]]' || /usr/bin/screen -dmS ${session} /bin/zsh -l; exit 0\""
     /bin/mkdir -p "$appdir" || return 1
-    /bin/rm -rf "$app"
-    /usr/bin/osacompile -o "$app" -e "$script" >/dev/null 2>&1 || {
-      echo "run: failed to create screen launcher" >&2
-      return 1
-    }
+    # Keep the applet stable: rebuilding it changes its ad-hoc cdhash, which
+    # invalidates any Screen Recording grant in System Settings.
+    if [[ ! -x "$app/Contents/MacOS/applet" || -n "${RUN_REBUILD_APPLET:-}" ]]; then
+      /bin/rm -rf "$app"
+      /usr/bin/osacompile -o "$app" -e "$script" >/dev/null 2>&1 || {
+        echo "run: failed to create screen launcher" >&2
+        return 1
+      }
+    fi
     /usr/bin/open -gj "$app" || {
       echo "run: failed to launch screen runner" >&2
       return 1
@@ -140,13 +151,16 @@ run() {
     sleep 0.3
   fi
 
+  local lockfile="$HOME/Library/Application Support/command-runner/${session}.lock"
+  /bin/mkdir -p "${lockfile%/*}" 2>/dev/null || return 1
+
   local cmd
   printf -v cmd '%q ' "$@"
 
   if (( detach )); then
     local dcmd
-    printf -v dcmd '( cd -- %q && %s )' "$workdir" "$cmd"
-    screen -S "$session" -p 0 -X stuff "${dcmd}"$'\r'
+    printf -v dcmd '( cd -- %q && %s ) &' "$workdir" "$cmd"
+    /usr/bin/lockf -k -t 30 "$lockfile" screen -S "$session" -p 0 -X stuff "${dcmd}"$'\r'
     return
   fi
 
@@ -165,7 +179,7 @@ run() {
   fi
   printf 'if [[ -n "$ZSH_VERSION" ]]; then setopt monitor 2>/dev/null; else set -m 2>/dev/null; fi\n{ { cd -- %q && %s; printf "%%s" $? > %q; } 2>&1 | /usr/bin/tee %q; } &\njob=$!\npgid=$(ps -o pgid= -p "$job" | tr -d " ")\nselfpgid=$(ps -o pgid= -p $$ | tr -d " ")\n[[ "$pgid" == "$selfpgid" ]] && pgid=\nprintf "%%s\\n" "$pgid" > %q\nwait "$job"\n' \
     "$workdir" "$cmd" "$rcfile" "$fifo" "$pidfile" > "$job"
-  printf -v source '. %q' "$job"
+  printf -v source '. %q &' "$job"
 
   # Suppress job-control notices for the FIFO reader.
   if [[ -n "$ZSH_VERSION" ]]; then
@@ -184,7 +198,7 @@ run() {
     /bin/cat "$fifo" &
     catpid=$!
 
-    if ! screen -S "$session" -p 0 -X stuff "${source}"$'\r'; then
+    if ! /usr/bin/lockf -k -t 30 "$lockfile" screen -S "$session" -p 0 -X stuff "${source}"$'\r'; then
       kill "$catpid" 2>/dev/null
       exit 1
     fi

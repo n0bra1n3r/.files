@@ -1,8 +1,31 @@
-PATH="$PATH:$HOME/.nimble/bin:$HOME/.local/bin"
+# Shared entry point for bash and zsh. Several startup files may source this
+# in the same shell process, so load it only once.
+if [[ -n ${PROFILE_LOADED-} ]]; then
+  return 0
+fi
+PROFILE_LOADED=1
+
+# Add tool directories without appending duplicates in nested shells.
+case ":$PATH:" in
+  *":$HOME/.nimble/bin:"*) ;;
+  *) PATH="$PATH:$HOME/.nimble/bin" ;;
+esac
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) PATH="$PATH:$HOME/.local/bin" ;;
+esac
+
 SANDBOX="$HOME/Sandbox"
 
 export PATH
 export SANDBOX
+
+# Non-interactive bash reads only $BASH_ENV, not .bash_profile/.bashrc, so
+# point it here to give bare `bash -c` shells the same functions (run, ...).
+# Skipped on Windows, where this file runs vcvarsall.sh.
+if [[ "${OS-}" != Windows* && -z "${BASH_ENV-}" ]]; then
+  export BASH_ENV="$HOME/.profile"
+fi
 
 if [[ "$OS" == "Windows"* ]]; then
   vs_init="$HOME/.vs_init"

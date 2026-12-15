@@ -94,7 +94,7 @@ ante() {
   if ! command -v ante &> /dev/null; then
     curl -fsSL https://ante.run/install.sh && mkdir -p "$SANDBOX"
   fi
-  ("$HOME/.ante/bin/ante" --model 'deepseek/deepseek-v4.1-flash-1017' --effort max "$@")
+  ("$HOME/.ante/bin/ante" "$@")
 }
 
 strata() {

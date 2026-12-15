@@ -5,6 +5,19 @@
         {
           "id": "openrouter/free",
           "effort": "high"
+        },
+        {
+          "id": "deepseek/deepseek-v4.1-flash-1214",
+          "description": "DeepSeek V4.1 Flash 1214 coding upgrade with vision",
+          "max_tokens": 393216,
+          "context_limit": 1048576,
+          "effort": "max",
+          "supported_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
+          "support_vision": true
         }
       ]
     },

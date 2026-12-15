@@ -1,5 +1,5 @@
 {
-  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "model": "deepseek/deepseek-v4.1-flash-1214",
   "provider": "openrouter",
   "system_prompt": null,
   "append_system_prompt": null,
@@ -19,8 +19,7 @@
   "short_prompt": null,
   "max_concurrent_subagents": null,
   "model_effort": {
-    "deepseek/deepseek-v4.1-flash": "max",
-    "deepseek/deepseek-v4.1-flash-1017": "max"
+    "deepseek/deepseek-v4.1-flash-1214": "max"
   },
   "theme": "Dark mode",
   "has_completed_onboarding": true,
@@ -32,6 +31,6 @@
   "channel": null,
   "status_line": null,
   "provider_model": {
-    "openrouter": "deepseek/deepseek-v4.1-flash-1017"
+    "openrouter": "deepseek/deepseek-v4.1-flash-1214"
   }
 }

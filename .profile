@@ -240,6 +240,17 @@ if [[ $- == *i* ]]; then
   secret GH_USER
   secret GH_TOKEN
   secret OPENROUTER_API_KEY
+
+  if ! command -v starship &> /dev/null; then
+    starship_url="https://github.com/starship/starship/releases/latest/download"
+    if [[ "${OS-}" == "Windows"* ]]; then
+      curl -s -LO $starship_url/starship-x86_64-pc-windows-msvc.zip && unzip -o starship-x86_64-pc-windows-msvc.zip -d "$HOME/.local/bin/" && rm starship-x86_64-pc-windows-msvc.zip
+    elif [[ "$OSTYPE" == "darwin"* ]]; then
+      curl -fsSL $starship_url/starship-aarch64-apple-darwin.tar.gz | tar -xvf - -C "$HOME/.local/bin/"
+    else
+      curl -fsSL $starship_url/starship-x86_64-unknown-linux-gnu.tar.gz | tar -xvzf - -C "$HOME/.local/bin/"
+    fi
+  fi
 fi
 
 case "$PWD" in

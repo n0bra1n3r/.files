@@ -1,14 +1,11 @@
 {
   "model": "deepseek/deepseek-v4.1-flash-1214",
   "provider": "openrouter",
-  "system_prompt": null,
-  "append_system_prompt": null,
-  "tools": null,
-  "auto_memory": null,
-  "skills": null,
-  "include_skills": null,
-  "exclude_skills": null,
-  "session_save": null,
+  "providers": {
+    "openrouter": {
+      "model": "deepseek/deepseek-v4.1-flash-1214"
+    }
+  },
   "permission_mode": "auto",
   "permissions": {
     "allow": [
@@ -16,21 +13,9 @@
       "WebSearch"
     ]
   },
-  "short_prompt": null,
-  "max_concurrent_subagents": null,
   "model_effort": {
     "deepseek/deepseek-v4.1-flash-1214": "max"
   },
   "theme": "Dark mode",
-  "has_completed_onboarding": true,
-  "ambient_thinking_phrase": null,
-  "ambient_prompt_suggestion": null,
-  "tips": null,
-  "group_tool_activity": null,
-  "auto_compact": null,
-  "channel": null,
-  "status_line": null,
-  "provider_model": {
-    "openrouter": "deepseek/deepseek-v4.1-flash-1214"
-  }
+  "has_completed_onboarding": true
 }

@@ -101,7 +101,7 @@ strata() {
   if ! command -v ante &> /dev/null; then
     curl -fsSL https://ante.run/install.sh && mkdir -p "$SANDBOX"
   fi
-  ("$HOME/.ante/bin/ante" --profile offline-server "$@")
+  ("$HOME/.ante/bin/ante" --profile strata "$@")
 }
 
 # Run a command in the macOS Aqua session. SSH shells live in the Background

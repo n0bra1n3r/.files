@@ -97,11 +97,18 @@ ante() {
   ("$HOME/.ante/bin/ante" "$@")
 }
 
+basalt() {
+  if ! command -v ante &> /dev/null; then
+    curl -fsSL https://ante.run/install.sh && mkdir -p "$SANDBOX"
+  fi
+  ("$HOME/.ante/bin/ante" --provider basalt --model qwen4 "$@")
+}
+
 strata() {
   if ! command -v ante &> /dev/null; then
     curl -fsSL https://ante.run/install.sh && mkdir -p "$SANDBOX"
   fi
-  ("$HOME/.ante/bin/ante" --profile strata "$@")
+  ("$HOME/.ante/bin/ante" --provider strata --model qwen4 "$@")
 }
 
 # Run a command in the macOS Aqua session. SSH shells live in the Background
